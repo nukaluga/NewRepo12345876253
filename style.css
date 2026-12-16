@@ -1,0 +1,34 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #14141f;
+  color: #eee;
+  font-family: monospace;
+  height: 100%;
+}
+#wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  gap: 12px;
+}
+canvas#game {
+  width: 768px;
+  height: 672px;
+  max-width: 96vw;
+  max-height: calc(96vh - 60px);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #000;
+  border: 4px solid #2a2a40;
+  border-radius: 6px;
+  box-shadow: 0 0 40px rgba(80, 60, 160, 0.35);
+}
+#hint {
+  font-size: 13px;
+  color: #8888aa;
+  text-align: center;
+  padding: 0 10px;
+}
