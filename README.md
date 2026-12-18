@@ -2,6 +2,10 @@
 
 An EarthBound-style RPG built in pure HTML5/JavaScript — no dependencies, no build step. Open `index.html` and play.
 
+## Quick Play (one file)
+
+`index.html` is a fully self-contained single file — all styles and scripts are bundled inside it. Download just that one file, double-click it, and play. Nothing else is needed.
+
 ## The Story
 
 Nathan, the best football player in Maplewood Heights, is about to have the summer of a lifetime: three worlds connected by train lines, together with his two best friends. That is, until Bruiser Bruce steals the team's Train Pass, a canyon outlaw swipes the Golden Whistle, and Jimmy — the party's very own fisherman — gets a job offer he can't refuse from something speaking to him from the bottom of the sea...
@@ -39,11 +43,19 @@ Nathan, the best football player in Maplewood Heights, is about to have the summ
 
 ## Running Locally
 
-Open `index.html` directly in a browser, or serve the folder:
+Open `index.html` directly in a browser (works offline, straight from disk), or serve the folder:
 
 ```bash
 python3 -m http.server 8000
 # then visit http://localhost:8000
+```
+
+## Development
+
+The readable source lives in `style.css` and `js/`. After editing, rebuild the bundled `index.html`:
+
+```bash
+node build.js
 ```
 
 ## Tests
@@ -51,8 +63,9 @@ python3 -m http.server 8000
 Headless smoke tests run in Node (no browser needed):
 
 ```bash
-node test/maps.test.js        # validates all maps, warps, NPCs, signs
-node test/playthrough.test.js # plays the entire game start-to-finish via simulated input
+node test/maps.test.js         # validates all maps, warps, NPCs, signs
+node test/playthrough.test.js  # plays the entire game start-to-finish via simulated input
+node test/single-file.test.js  # boots the bundled single-file index.html and starts a game
 ```
 
 The playthrough test simulates key presses frame-by-frame, fights every boss, rides every train, survives the betrayal, and verifies the credits roll.
