@@ -4,6 +4,15 @@
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
+  function snapScale() {
+    if (!canvas.style || !window.innerWidth) return;
+    const s = Math.max(1, Math.floor(Math.min(window.innerWidth * 0.96 / 256, (window.innerHeight * 0.96) / 224)));
+    canvas.style.width = 256 * s + 'px';
+    canvas.style.height = 224 * s + 'px';
+  }
+  if (window.addEventListener) window.addEventListener('resize', snapScale);
+  snapScale();
+
   const G = {
     mode: 'boot',
     party: [], inventory: [], cash: 0,
@@ -113,17 +122,38 @@
     G.party = d.party; G.inventory = d.inventory; G.cash = d.cash; G.flags = d.flags;
     G.mapName = d.map;
     G.player = { x: d.x, y: d.y, px: d.x, py: d.y, dir: d.dir || 'down', moving: false, t: 0, anim: 0 };
-    G.trail = [];
+    resetTrail();
     G.cutscene = null; G.battle = null; G.dialog = null; G.train = null;
     G.shop = null; G.menu = null; G.swirls = [];
     return true;
+  }
+
+  function resetTrail() {
+    const p = G.player;
+    G.trail = [];
+    for (let i = 0; i < 4; i++) G.trail.push({ x: p.px, y: p.py });
+  }
+
+  function trailPos(i) {
+    const gap = i * 0.8;
+    let acc = 0;
+    for (let k = G.trail.length - 1; k > 0; k--) {
+      const a = G.trail[k], b = G.trail[k - 1];
+      const d = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+      if (d > 0 && acc + d >= gap) {
+        const f = (gap - acc) / d;
+        return { x: b.x + (a.x - b.x) * f, y: b.y + (a.y - b.y) * f };
+      }
+      acc += d;
+    }
+    return G.trail[0] || { x: G.player.px, y: G.player.py };
   }
 
   function warpTo(mn, x, y, dir) {
     G.mapName = mn;
     G.player.x = x; G.player.y = y; G.player.px = x; G.player.py = y;
     if (dir) G.player.dir = dir;
-    G.trail = [];
+    resetTrail();
     G.swirls = []; G.respawn = 1;
     G.currentMapMusic = W.MAPS[mn].music || 'town';
     window.AudioSys.play(G.currentMapMusic);
@@ -232,7 +262,7 @@
       { do: () => {
         G.flags.jimmyBetrayed = true;
         G.party = G.party.filter(m => m.id !== 'jimmy');
-        G.trail = [];
+        resetTrail();
       } },
       { do: () => { window.AudioSys.play('harbor'); } },
       { say: [
@@ -320,10 +350,11 @@
     const p = G.player;
     if (p.moving) {
       p.t += dt / 0.16;
+      const it = Math.min(1, p.t);
+      G.trail.push({ x: p.px + (p.x - p.px) * it, y: p.py + (p.y - p.py) * it });
+      while (G.trail.length > 60) G.trail.shift();
       if (p.t >= 1) {
         p.px = p.x; p.py = p.y; p.moving = false; p.t = 0;
-        G.trail.push({ x: p.x, y: p.y });
-        if (G.trail.length > 10) G.trail.shift();
         onStep();
         if (G.mode !== 'over') return;
       }
@@ -722,7 +753,7 @@
           G.flags.introDone = true;
           if (!G.party.some(m => m.id === 'mateo')) G.party.push(newMember('mateo'));
           if (!G.party.some(m => m.id === 'jimmy')) G.party.push(newMember('jimmy'));
-          G.trail = [];
+          resetTrail();
           const kid = (map().npcs || []).find(n => n.id === 'kid1');
           (map().npcs || []).forEach(n => { if (n.id === 'townmateo' || n.id === 'townjimmy') n.gone = true; });
         } }
@@ -896,20 +927,19 @@
     }
     const toScreen = (wx, wy) => [Math.round(wx * 16 - camX * 16), Math.round(wy * 16 - camY * 16)];
     const drawables = [];
-    (m.npcs || []).forEach(n => { if (!n.gone) drawables.push({ y: n.y, draw: () => { const [sx, sy] = toScreen(n.x, n.y); window.Sprites.drawSprite(ctx, n.sprite, sx + 2, sy - 2, { bob: Math.floor(G.time * 2) % 2 === 0, flip: n.dir === 'left' }); } }); });
+    (m.npcs || []).forEach(n => { if (!n.gone) drawables.push({ y: n.y, draw: () => { const [sx, sy] = toScreen(n.x, n.y); window.Sprites.drawSprite(ctx, n.sprite, sx + 2, sy - 2, { frame: Math.floor(G.time * 2) % 2, flip: n.dir === 'left' }); } }); });
     G.swirls.forEach(s => drawables.push({ y: s.y, draw: () => { const [sx, sy] = toScreen(s.x, s.y); window.Sprites.drawSwirl(ctx, sx + 8, sy + 8, s.t, worldSwirlColor()); } }));
     G.party.forEach((mem, i) => {
       let fx, fy;
       if (i === 0) { fx = G.player.moving ? G.player.px + (G.player.x - G.player.px) * G.player.t : G.player.x; fy = G.player.moving ? G.player.py + (G.player.y - G.player.py) * G.player.t : G.player.y; }
       else {
-        const t = G.trail[G.trail.length - i];
-        if (!t) return;
+        const t = trailPos(i);
         fx = t.x; fy = t.y;
       }
       drawables.push({ y: fy, draw: () => {
         const [sx, sy] = toScreen(fx, fy);
-        const bob = (i === 0 && G.player.moving) ? Math.floor(G.time * 8) % 2 : Math.floor(G.time * 2) % 2;
-        window.Sprites.drawSprite(ctx, mem.sprite, sx + 2, sy - 2, { bob, flip: G.player.dir === 'left' });
+        const frame = G.player.moving ? Math.floor(G.time * 8) % 2 : Math.floor(G.time * 2) % 2;
+        window.Sprites.drawSprite(ctx, mem.sprite, sx + 2, sy - 2, { frame, flip: G.player.dir === 'left' });
       } });
     });
     drawables.sort((a, b) => a.y - b.y).forEach(d => d.draw());
@@ -919,6 +949,10 @@
     return { town1: '#ffd0f0', canyon: '#ffe0a0', harbor: '#a0e0ff' }[G.mapName] || '#fff';
   }
 
+  function txt(s, x, y, scale) {
+    window.Px.draw(ctx, s, x, y - 7 * (scale || 1), ctx.fillStyle, scale);
+  }
+
   function drawTextBox(pages, i, chars) {
     const page = pages[i];
     ctx.fillStyle = '#101018';
@@ -926,29 +960,28 @@
     ctx.strokeStyle = '#c8c8e0';
     ctx.strokeRect(5.5, 153.5, 245, 65);
     if (page.who) {
-      ctx.font = '8px monospace';
       ctx.fillStyle = '#ffe040';
-      ctx.fillText(page.who, 12, 160);
+      txt(page.who, 12, 160);
     }
-    ctx.font = '8px monospace';
     ctx.fillStyle = '#fff';
     wrapText(page.text.slice(0, Math.floor(chars)), 12, page.who ? 172 : 162, 232, 12);
     if (chars >= page.text.length && Math.floor(G.time * 3) % 2 === 0) {
       ctx.fillStyle = '#ffe040';
-      ctx.fillText('▼', 240, 208);
+      for (let r = 0; r < 4; r++) ctx.fillRect(242 + r, 199 + r * 2, 8 - r * 2, 2);
     }
   }
 
   function wrapText(text, x, y, maxW, lh) {
     if (!text) return;
-    const words = text.split(' ');
+    const P = window.Px;
+    const words = String(text).split(' ');
     let line = '', yy = y;
     for (const w of words) {
       const test = line ? line + ' ' + w : w;
-      if (ctx.measureText(test).width > maxW) { ctx.fillText(line, x, yy); line = w; yy += lh; }
+      if (P.width(test) > maxW) { P.draw(ctx, line, x, yy - 7, ctx.fillStyle); line = w; yy += lh; }
       else line = test;
     }
-    if (line) ctx.fillText(line, x, yy);
+    if (line) P.draw(ctx, line, x, yy - 7, ctx.fillStyle);
   }
 
   function drawOver() {
@@ -962,29 +995,28 @@
     ctx.fillRect(20, 20, 216, 184);
     ctx.strokeStyle = '#c8c8e0';
     ctx.strokeRect(21.5, 21.5, 213, 181);
-    ctx.font = '8px monospace';
     ctx.fillStyle = '#ffe040';
-    ctx.fillText('MENU', 30, 28);
+    txt('MENU', 30, 28);
     ctx.fillStyle = '#fff';
-    ctx.fillText('$' + G.cash, 190, 28);
+    txt('$' + G.cash, 190, 28);
     G.party.forEach((m, i) => {
       const y = 40 + i * 30;
       ctx.fillStyle = m.hp > 0 ? '#fff' : '#888';
-      ctx.fillText(m.name + '  Lv' + m.level, 30, y);
-      ctx.fillText('HP ' + m.hp + '/' + m.maxhp + '  FO ' + m.pp + '/' + m.maxpp, 30, y + 10);
-      ctx.fillText('ATK ' + (m.atk + m.weaponAtk) + ' DEF ' + (m.def + m.armorDef) + ' SPD ' + m.spd, 30, y + 20);
+      txt(m.name + '  Lv' + m.level, 30, y);
+      txt('HP ' + m.hp + '/' + m.maxhp + '  FO ' + m.pp + '/' + m.maxpp, 30, y + 10);
+      txt('ATK ' + (m.atk + m.weaponAtk) + ' DEF ' + (m.def + m.armorDef) + ' SPD ' + m.spd, 30, y + 20);
     });
     if (G.menu.pane === 'main') {
       ['Goods', 'Save', 'Close'].forEach((s, i) => {
         ctx.fillStyle = G.menu.index === i ? '#ffe040' : '#fff';
-        ctx.fillText((G.menu.index === i ? '> ' : '  ') + s, 150, 44 + i * 12);
+        txt((G.menu.index === i ? '> ' : '  ') + s, 150, 44 + i * 12);
       });
     } else if (G.menu.pane === 'items') {
       ctx.fillStyle = '#ffe040';
-      ctx.fillText('GOODS', 150, 40);
+      txt('GOODS', 150, 40);
       G.inventory.slice(0, 8).forEach((slot, i) => {
         ctx.fillStyle = G.menu.itemIndex === i ? '#ffe040' : '#fff';
-        ctx.fillText(W.ITEMS[slot.id].name.slice(0, 12) + ' x' + slot.count, 150, 52 + i * 11);
+        txt(W.ITEMS[slot.id].name.slice(0, 12) + ' x' + slot.count, 150, 52 + i * 11);
       });
       if (G.inventory[G.menu.itemIndex]) {
         ctx.fillStyle = '#8a8aa8';
@@ -992,17 +1024,17 @@
       }
     } else if (G.menu.pane === 'useOn' || G.menu.pane === 'equip') {
       ctx.fillStyle = '#ffe040';
-      ctx.fillText(G.menu.pane === 'equip' ? 'EQUIP ON:' : 'USE ON:', 150, 40);
+      txt(G.menu.pane === 'equip' ? 'EQUIP ON:' : 'USE ON:', 150, 40);
       G.party.forEach((m, i) => {
         ctx.fillStyle = G.menu.memberIndex === i ? '#ffe040' : '#fff';
-        ctx.fillText((G.menu.memberIndex === i ? '> ' : '  ') + m.name, 150, 52 + i * 12);
+        txt((G.menu.memberIndex === i ? '> ' : '  ') + m.name, 150, 52 + i * 12);
       });
     }
     if (G.menu.msg) {
       ctx.fillStyle = '#000';
       ctx.fillRect(40, 180, 176, 14);
       ctx.fillStyle = '#ffe040';
-      ctx.fillText(G.menu.msg, 48, 184);
+      txt(G.menu.msg, 48, 184);
     }
   }
 
@@ -1013,17 +1045,16 @@
     ctx.fillRect(24, 30, 208, 164);
     ctx.strokeStyle = '#c8c8e0';
     ctx.strokeRect(25.5, 31.5, 205, 161);
-    ctx.font = '8px monospace';
     ctx.fillStyle = '#ffe040';
-    ctx.fillText('SHOP', 34, 40);
+    txt('SHOP', 34, 40);
     ctx.fillStyle = '#fff';
-    ctx.fillText('$' + G.cash, 180, 40);
+    txt('$' + G.cash, 180, 40);
     s.items.forEach((id, i) => {
       const it = W.ITEMS[id];
       ctx.fillStyle = s.index === i ? '#ffe040' : '#fff';
-      ctx.fillText((s.index === i ? '> ' : '  ') + it.name.slice(0, 16), 34, 54 + i * 12);
+      txt((s.index === i ? '> ' : '  ') + it.name.slice(0, 16), 34, 54 + i * 12);
       ctx.fillStyle = G.cash >= it.price ? '#8a8aa8' : '#c05050';
-      ctx.fillText('$' + it.price, 190, 54 + i * 12);
+      txt('$' + it.price, 190, 54 + i * 12);
     });
     const sel = W.ITEMS[s.items[s.index]];
     ctx.fillStyle = '#8a8aa8';
@@ -1032,7 +1063,7 @@
       ctx.fillStyle = '#000';
       ctx.fillRect(50, 174, 156, 14);
       ctx.fillStyle = '#ffe040';
-      ctx.fillText(s.msg, 58, 178);
+      txt(s.msg, 58, 178);
     }
   }
 
@@ -1048,40 +1079,35 @@
       ctx.lineTo(256, 224);
       ctx.fill();
     }
-    window.Sprites.drawSprite(ctx, 'nathan', 40, 96, { bob: Math.floor(t * 2) % 2 === 0 });
-    window.Sprites.drawSprite(ctx, 'mateo', 120, 96, { bob: Math.floor(t * 2 + 1) % 2 === 0 });
-    window.Sprites.drawSprite(ctx, 'jimmy', 200, 96, { bob: Math.floor(t * 2) % 2 === 0, flip: true });
-    ctx.font = '16px monospace';
+    window.Sprites.drawSprite(ctx, 'nathan', 40, 96, { frame: Math.floor(t * 2) % 2 });
+    window.Sprites.drawSprite(ctx, 'mateo', 120, 96, { frame: Math.floor(t * 2 + 1) % 2 });
+    window.Sprites.drawSprite(ctx, 'jimmy', 200, 96, { frame: Math.floor(t * 2) % 2, flip: true });
     ctx.fillStyle = '#ffe040';
-    ctx.fillText("NATHAN'S TRIP", 52, 40);
-    ctx.font = '10px monospace';
+    txt("NATHAN'S TRIP", 50, 40, 2);
     ctx.fillStyle = '#fff';
-    ctx.fillText('- THREE WORLDS -', 74, 62);
+    txt('- THREE WORLDS -', 77, 62);
     const hasSave = !!localStorage.getItem('nathan_trip_save');
     const opts = hasSave ? ['New Game', 'Continue'] : ['New Game'];
     opts.forEach((o, i) => {
       ctx.fillStyle = G.titleIndex === i ? '#ffe040' : '#fff';
-      ctx.fillText((G.titleIndex === i ? '> ' : '  ') + o, 92, 150 + i * 14);
+      txt((G.titleIndex === i ? '> ' : '  ') + o, 92, 150 + i * 14);
     });
-    ctx.font = '8px monospace';
     ctx.fillStyle = '#8a8aa8';
-    ctx.fillText('Press Z or ENTER', 84, 200);
+    txt('Press Z or ENTER', 84, 200);
   }
 
   function drawGameover() {
     ctx.fillStyle = '#100408';
     ctx.fillRect(0, 0, 256, 224);
-    ctx.font = '14px monospace';
     ctx.fillStyle = '#c04040';
-    ctx.fillText('GAME OVER?', 78, 80);
-    ctx.font = '8px monospace';
+    txt('GAME OVER?', 68, 80, 2);
     ctx.fillStyle = '#8a8aa8';
-    ctx.fillText('Nathan\'s team was carried off the field...', 44, 104);
+    txt("NATHAN'S TEAM WAS CARRIED OFF THE FIELD", 8, 104);
     const hasSave = !!localStorage.getItem('nathan_trip_save');
     const opts = hasSave ? ['Continue from last save', 'Back to title'] : ['Back to title'];
     opts.forEach((o, i) => {
       ctx.fillStyle = G.gameoverIndex === i ? '#ffe040' : '#fff';
-      ctx.fillText((G.gameoverIndex === i ? '> ' : '  ') + o, 60, 140 + i * 14);
+      txt((G.gameoverIndex === i ? '> ' : '  ') + o, 60, 140 + i * 14);
     });
   }
 
@@ -1133,7 +1159,6 @@
       ctx.arc(trainX + 140 + p * 0.5, 135 - p, 4 + p * 0.12, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.font = '8px monospace';
     const page = t.pages[Math.min(t.pi, t.pages.length - 1)];
     if (!t.done) drawTrainDialog(page, t.chars);
   }
@@ -1143,8 +1168,6 @@
     ctx.fillRect(4, 152, 248, 68);
     ctx.strokeStyle = '#c8c8e0';
     ctx.strokeRect(5.5, 153.5, 245, 65);
-    if (page.who) { ctx.font = '8px monospace'; ctx.fillStyle = '#ffe040'; ctx.fillText(page.who, 12, 160); }
-    ctx.font = '8px monospace';
     ctx.fillStyle = '#fff';
     wrapText(page.text.slice(0, Math.floor(chars)), 12, page.who ? 172 : 162, 232, 12);
   }
@@ -1153,7 +1176,6 @@
     ctx.fillStyle = '#0a0a1a';
     ctx.fillRect(0, 0, 256, 224);
     const t = G.creditsT;
-    ctx.font = '10px monospace';
     const lines = [
       'NATHAN\'S TRIP', '',
       'THREE WORLDS', '',
@@ -1180,13 +1202,12 @@
       const y = 230 - t * 18 + i * 14;
       if (y > -10 && y < 230) {
         ctx.fillStyle = l === 'THE END' ? '#ffe040' : '#fff';
-        ctx.fillText(l, 128 - l.length * 2.6, y);
+        txt(l, Math.round(128 - window.Px.width(l) / 2), y);
       }
     });
     if (t > 2) {
-      ctx.font = '8px monospace';
       ctx.fillStyle = '#8a8aa8';
-      ctx.fillText('Press Z', 110, 210);
+      txt('Press Z', 110, 210);
     }
   }
 

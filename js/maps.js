@@ -285,7 +285,7 @@
 
   const FOCUS = {
     nathan: [
-      { name: 'Spiral Kick', pp: 8, type: 'dmg', power: 2.2, desc: 'A bicycle-kick shot to one foe.', lvl: 1 },
+      { name: 'Spiral Pass', pp: 8, type: 'dmg', power: 2.2, desc: 'Rifles a perfect spiral at one foe.', lvl: 1 },
       { name: 'Gridiron Blitz', pp: 14, type: 'all', power: 1.4, desc: 'Sacks the whole line.', lvl: 5 },
       { name: 'Hail Mary', pp: 28, type: 'dmg', power: 3.6, desc: 'A desperation bomb. Untouchable.', lvl: 9 }
     ],
@@ -315,7 +315,7 @@
     flats2: { name: 'Canyon Trail Shoes', kind: 'weapon', who: 'mateo', atk: 9, price: 110, desc: 'Mateo only. ATK +9.' },
     rod2: { name: 'Deep-Sea Troller', kind: 'weapon', who: 'jimmy', atk: 9, price: 110, desc: 'Jimmy only. ATK +9.' },
     jersey2: { name: 'Away Kit Armor', kind: 'armor', who: 'any', def: 7, price: 90, desc: 'Anyone. DEF +7.' },
-    cleats3: { name: 'Golden Boot Cleats', kind: 'weapon', who: 'nathan', atk: 16, price: 240, desc: 'Nathan only. ATK +16.' },
+    cleats3: { name: 'Golden Toe Cleats', kind: 'weapon', who: 'nathan', atk: 16, price: 240, desc: 'Nathan only. ATK +16.' },
     flats3: { name: 'Olympian Racers', kind: 'weapon', who: 'mateo', atk: 16, price: 240, desc: 'Mateo only. ATK +16.' },
     rod3: { name: 'Kraken-Pole Z', kind: 'weapon', who: 'jimmy', atk: 16, price: 240, desc: 'Jimmy only. ATK +16.' },
     jersey3: { name: 'All-Star Chineguard', kind: 'armor', who: 'any', def: 12, price: 200, desc: 'Anyone. DEF +12.' }

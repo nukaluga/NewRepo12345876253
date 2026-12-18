@@ -439,6 +439,9 @@
   }
 
   window.drawBattle = function (b, ctx) {
+    function txt(s, x, y) {
+      window.Px.draw(ctx, s, x, y, ctx.fillStyle);
+    }
     const t = b.t;
     ctx.save();
     if (b.shake > 0) ctx.translate(rnd(-b.shake, b.shake) * 0.5, rnd(-b.shake, b.shake) * 0.5);
@@ -457,8 +460,6 @@
     }
     ctx.globalAlpha = 1;
 
-    ctx.font = '8px monospace';
-    ctx.textBaseline = 'top';
 
     b.enemies.forEach((e, i) => {
       if (!e.alive) return;
@@ -469,9 +470,9 @@
       window.Sprites.drawEnemyArt(ctx, e.art, ex, ey, t, 1);
       ctx.restore();
       ctx.fillStyle = '#000';
-      ctx.fillText(e.name, ex - e.name.length * 2.4 + 1, ey + 26 + 1);
+      txt(e.name, ex - window.Px.width(e.name) / 2 + 1, ey + 27);
       ctx.fillStyle = '#fff';
-      ctx.fillText(e.name, ex - e.name.length * 2.4, ey + 26);
+      txt(e.name, ex - window.Px.width(e.name) / 2, ey + 26);
       ctx.fillStyle = '#300';
       ctx.fillRect(ex - 14, ey + 37, 28, 3);
       ctx.fillStyle = '#0c0';
@@ -481,27 +482,25 @@
     b.party.forEach((m, i) => {
       if (m.hp <= 0 && b.phase !== 'win') {
         ctx.fillStyle = '#fff';
-        ctx.font = '8px monospace';
-        ctx.fillText(m.name, 14, 42 + i * 40);
+        txt(m.name, 14, 42 + i * 40);
         ctx.fillStyle = '#999';
-        ctx.fillText('KO', 14, 52 + i * 40);
+        txt('KO', 14, 52 + i * 40);
         return;
       }
-      window.Sprites.drawSprite(ctx, m.sprite, 16, 28 + i * 40, { bob: Math.floor(t * 2 + i) % 2 === 0 });
+      window.Sprites.drawSprite(ctx, m.sprite, 16, 28 + i * 40, { frame: Math.floor(t * 2 + i) % 2 });
       const active = b.phase === 'menu' && b.memberIndex === i;
-      ctx.font = '8px monospace';
       ctx.fillStyle = active ? '#ffe040' : '#fff';
-      ctx.fillText(m.name, 34, 30 + i * 40);
+      txt(m.name, 34, 30 + i * 40);
       ctx.fillStyle = '#000';
       ctx.fillRect(34, 40 + i * 40, 52, 14);
       ctx.fillStyle = '#fff';
-      ctx.fillText('HP', 36, 42 + i * 40);
-      ctx.fillText(Math.round(m.hpDisp) + '/' + m.maxhp, 50, 42 + i * 40);
+      txt('HP', 36, 42 + i * 40);
+      txt(Math.round(m.hpDisp) + '/' + m.maxhp, 50, 42 + i * 40);
       ctx.fillStyle = '#40c0ff';
-      ctx.fillText('FO ' + m.pp + '/' + m.maxpp, 36, 50 + i * 40);
+      txt('FO ' + m.pp + '/' + m.maxpp, 36, 50 + i * 40);
       if (active && Math.floor(t * 3) % 2) {
         ctx.fillStyle = '#ffe040';
-        ctx.fillText('>', 8, 30 + i * 40);
+        txt('>', 8, 30 + i * 40);
       }
     });
 
@@ -510,7 +509,6 @@
     ctx.strokeStyle = '#c8c8e0';
     ctx.strokeRect(1.5, 157.5, 253, 65);
 
-    ctx.font = '8px monospace';
     if (b.phase === 'msg' || b.phase === 'resolve') {
       wrapText(ctx, b.messages[0] || '', 8, 166, 240, 12);
       if (b.messages[1]) wrapText(ctx, b.messages[1], 8, 182, 240, 12);
@@ -519,17 +517,16 @@
       const m = b.party[b.memberIndex];
       ['Fight', 'Focus', 'Goods', 'Run'].forEach((s, i) => {
         ctx.fillStyle = b.menuIndex === i ? '#ffe040' : '#fff';
-        ctx.fillText(s, 12 + i * 60, 164);
-        if (b.menuIndex === i) ctx.fillText('^', 12 + i * 60 + 20, 174);
+        txt((b.menuIndex === i ? '> ' : '  ') + s, 8 + i * 60, 164);
       });
       ctx.fillStyle = '#8a8aa8';
-      ctx.fillText(m.name + '\'s move. Z: pick, X: nothing', 8, 192);
+      txt(m.name + '\'s move. Z: pick, X: nothing', 8, 192);
     } else if (b.phase === 'focus') {
       const m = b.party[b.memberIndex];
       const list = m.focus.filter(f => m.level >= f.lvl);
       list.forEach((f, i) => {
         ctx.fillStyle = b.subIndex === i ? '#ffe040' : '#fff';
-        ctx.fillText(f.name + ' (' + f.pp + ' FO)', 12, 164 + i * 11);
+        txt(f.name + ' (' + f.pp + ' FO)', 12, 164 + i * 11);
       });
       const f = list[b.subIndex];
       if (f) { ctx.fillStyle = '#8a8aa8'; wrapText(ctx, f.desc, 130, 176, 120, 10); }
@@ -537,34 +534,35 @@
       const items = window.G.inventory.filter(it => it.count > 0 && isBattleUsable(it.id));
       items.forEach((it, i) => {
         ctx.fillStyle = b.subIndex === i ? '#ffe040' : '#fff';
-        ctx.fillText(W.ITEMS[it.id].name + ' x' + it.count, 12, 164 + i * 11);
+        txt(W.ITEMS[it.id].name + ' x' + it.count, 12, 164 + i * 11);
       });
       if (items[b.subIndex]) { ctx.fillStyle = '#8a8aa8'; wrapText(ctx, W.ITEMS[items[b.subIndex].id].desc, 130, 176, 120, 10); }
     } else if (b.phase === 'target') {
       const list = b.targetMode === 'enemy' ? b.enemies.filter(e => e.alive) : b.party.filter(m => b.targetMode === 'allyDead' ? m.hp <= 0 : m.hp > 0);
       ctx.fillStyle = '#ffe040';
-      ctx.fillText('Target: ' + (list[b.target] ? list[b.target].name : '?'), 12, 164);
+      txt('Target: ' + (list[b.target] ? list[b.target].name : '?'), 12, 164);
       ctx.fillStyle = '#8a8aa8';
-      ctx.fillText('Arrows: choose   Z: confirm   X: back', 12, 184);
+      txt('Arrows: choose   Z: confirm   X: back', 12, 184);
     } else if (b.phase === 'win') {
       ctx.fillStyle = '#ffe040';
-      ctx.fillText('VICTORY! Press Z.', 70, 180);
+      txt('VICTORY! Press Z.', 70, 180);
     } else if (b.phase === 'lose') {
       ctx.fillStyle = '#ff6060';
-      ctx.fillText('The party went down... Press Z.', 30, 180);
+      txt('The party went down... Press Z.', 30, 180);
     }
     ctx.restore();
   };
 
   function wrapText(ctx, text, x, y, maxW, lh) {
     if (!text) return;
-    const words = text.split(' ');
+    const P = window.Px;
+    const words = String(text).split(' ');
     let line = '', yy = y;
     for (const w of words) {
       const test = line ? line + ' ' + w : w;
-      if (ctx.measureText(test).width > maxW) { ctx.fillText(line, x, yy); line = w; yy += lh; }
+      if (P.width(test) > maxW) { P.draw(ctx, line, x, yy, ctx.fillStyle); line = w; yy += lh; }
       else line = test;
     }
-    if (line) ctx.fillText(line, x, yy);
+    if (line) P.draw(ctx, line, x, yy, ctx.fillStyle);
   }
 })();
